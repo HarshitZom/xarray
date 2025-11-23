@@ -1488,6 +1488,18 @@ class TestVariable(VariableSubclassobjects):
                 expected = np.nanpercentile(self.d, np.array(q) * 100, axis=axis)
                 np.testing.assert_allclose(actual.values, expected)
 
+    def test_quantile_keep_attrs(self):
+        v = Variable(["x", "y"], self.d, {"units": "K", "description": "test variable"})
+
+        # Test dropped attrs (default behavior)
+        q1 = v.quantile(0.9, dim="x")
+        assert len(q1.attrs) == 0
+
+        # Test kept attrs
+        q2 = v.quantile(0.9, dim="x", keep_attrs=True)
+        assert q2.attrs == v.attrs
+        assert q2.attrs == {"units": "K", "description": "test variable"}
+
     @requires_dask
     def test_quantile_dask_raises(self):
         # regression for GH1524

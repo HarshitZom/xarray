@@ -2310,6 +2310,17 @@ class TestDataArray:
                 )
                 np.testing.assert_allclose(actual.values, expected)
 
+    def test_quantile_keep_attrs(self):
+        # Test dropped attrs (default behavior)
+        da = DataArray([0, 0], dims="x", attrs={"units": "K"})
+        q1 = da.quantile(0.9, dim="x")
+        assert len(q1.attrs) == 0
+
+        # Test kept attrs
+        q2 = da.quantile(0.9, dim="x", keep_attrs=True)
+        assert q2.attrs == da.attrs
+        assert q2.attrs == {"units": "K"}
+
     def test_reduce_keep_attrs(self):
         # Test dropped attrs
         vm = self.va.mean()

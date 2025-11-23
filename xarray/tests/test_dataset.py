@@ -4456,6 +4456,22 @@ class TestDataset:
             assert "dim3" in ds_quantile.dims
             assert all(d not in ds_quantile.dims for d in dim)
 
+    def test_quantile_keep_attrs(self):
+        # Test dropped attrs (default behavior)
+        ds = Dataset({"a": ("x", [0, 0])}, attrs={"units": "K"})
+        ds["a"].attrs["description"] = "variable a"
+
+        q1 = ds.quantile(0.9, dim="x")
+        assert len(q1.attrs) == 0
+        assert len(q1["a"].attrs) == 0
+
+        # Test kept attrs
+        q2 = ds.quantile(0.9, dim="x", keep_attrs=True)
+        assert q2.attrs == ds.attrs
+        assert q2.attrs == {"units": "K"}
+        assert q2["a"].attrs == ds["a"].attrs
+        assert q2["a"].attrs == {"description": "variable a"}
+
     @requires_bottleneck
     def test_rank(self):
         ds = create_test_data(seed=1234)

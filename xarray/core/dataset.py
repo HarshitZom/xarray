@@ -4752,6 +4752,9 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
 
         q = np.asarray(q, dtype=np.float64)
 
+        if keep_attrs is None:
+            keep_attrs = _get_keep_attrs(default=False)
+
         variables = OrderedDict()
         for name, var in self.variables.items():
             reduce_dims = [d for d in var.dims if d in dims]
@@ -4768,7 +4771,8 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
                             # the former is often more efficient
                             reduce_dims = None
                         variables[name] = var.quantile(
-                            q, dim=reduce_dims, interpolation=interpolation
+                            q, dim=reduce_dims, interpolation=interpolation,
+                            keep_attrs=keep_attrs
                         )
 
             else:
@@ -4777,8 +4781,6 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
         # construct the new dataset
         coord_names = {k for k in self.coords if k in variables}
         indexes = OrderedDict((k, v) for k, v in self.indexes.items() if k in variables)
-        if keep_attrs is None:
-            keep_attrs = _get_keep_attrs(default=False)
         attrs = self.attrs if keep_attrs else None
         new = self._replace_with_new_dims(
             variables, coord_names=coord_names, attrs=attrs, indexes=indexes
