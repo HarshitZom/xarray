@@ -1961,7 +1961,14 @@ class DataArray(AbstractArray, DataWithCoords):
         # pull variables out of datarray
         data_dict = {}
         for k in variables:
-            data_dict[k] = self.sel({variable_dim: k}).squeeze(drop=True)
+            data_array = self.sel({variable_dim: k}).squeeze(drop=True)
+
+            # if the stacked dim is not in dims, but is still a coordinate
+            # we need to drop it to avoid conflicts when merging
+            if dim in data_array.coords and dim not in data_array.dims:
+                data_array = data_array.reset_coords(dim, drop=True)
+
+            data_dict[k] = data_array
 
         # unstacked dataset
         return Dataset(data_dict)
