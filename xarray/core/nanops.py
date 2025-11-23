@@ -26,22 +26,41 @@ def _maybe_null_out(result, axis, mask, min_count=1):
     """
     xarray version of pandas.core.nanops._maybe_null_out
     """
-    if hasattr(axis, "__len__"):  # if tuple or list
-        raise ValueError(
-            "min_count is not available for reduction with more than one dimensions."
-        )
-
     if axis is not None and getattr(result, "ndim", False):
-        null_mask = (mask.shape[axis] - mask.sum(axis) - min_count) < 0
+        # This branch handles reductions that produce non-scalar results
+        # (i.e., partial reductions where some dimensions remain)
+
+        # Calculate total number of elements along the specified axis/axes
+        if hasattr(axis, "__len__"):  # if tuple or list (multiple dimensions)
+            # Calculate the product of sizes along all specified axes
+            axes_size = np.take(mask.shape, axis).prod()
+        else:  # single axis
+            axes_size = mask.shape[axis]
+
+        # Count valid (non-masked) elements and check against min_count
+        null_mask = (axes_size - mask.sum(axis) - min_count) < 0
         if null_mask.any():
             dtype, fill_value = dtypes.maybe_promote(result.dtype)
             result = result.astype(dtype)
             result[null_mask] = fill_value
 
-    elif getattr(result, "dtype", None) not in dtypes.NAT_TYPES:
-        null_mask = mask.size - mask.sum()
-        if null_mask < min_count:
-            result = np.nan
+    elif getattr(result, "dtype", None) is not None:
+        # This branch handles reductions that produce scalar results
+        # Works for both axis=None and axis=(0,1,...) that reduce all dims
+        # Skip datetime/timedelta types (dtype.kind in 'mM')
+        if result.dtype.kind not in 'mM':
+            if axis is not None and hasattr(axis, "__len__"):
+                # Multiple axes specified: calculate total elements along those axes
+                axes_size = np.take(mask.shape, axis).prod()
+                num_masked = mask.sum()
+            else:
+                # Single axis or axis=None: use total mask size
+                axes_size = mask.size
+                num_masked = mask.sum()
+
+            num_valid = axes_size - num_masked
+            if num_valid < min_count:
+                result = np.nan
 
     return result
 

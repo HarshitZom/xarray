@@ -604,6 +604,55 @@ def test_min_count_dataset(func):
     assert_allclose(actual, expected)
 
 
+@pytest.mark.parametrize("dtype", [float, np.float32])
+@pytest.mark.parametrize("dask", [False, True])
+@pytest.mark.parametrize("func", ["sum", "prod"])
+@pytest.mark.parametrize("aggdim", [("x", "y"), ["x", "y"]])
+def test_min_count_multiple_dims(dtype, dask, func, aggdim):
+    """Test min_count with multiple dimensions - issue #4351"""
+    if dask and not has_dask:
+        pytest.skip("requires dask")
+
+    da = construct_dataarray(3, dtype, contains_nan=True, dask=dask)
+    min_count = 3
+
+    # Test that multiple dimensions work with min_count
+    actual = getattr(da, func)(dim=aggdim, skipna=True, min_count=min_count)
+    # Expected: reduce sequentially
+    expected = getattr(getattr(da, func)(aggdim[0], skipna=True), func)(
+        aggdim[1], skipna=True, min_count=min_count
+    )
+    assert_allclose(actual, expected)
+    assert_dask_array(actual, dask)
+
+    # Test case where min_count is not met
+    da_sparse = da.copy()
+    # Set most values to NaN
+    da_sparse.values.flat[: int(da_sparse.size * 0.95)] = np.nan
+    actual_sparse = getattr(da_sparse, func)(
+        dim=aggdim, skipna=True, min_count=da_sparse.size
+    )
+    # Should be all NaN because we don't have enough valid values
+    assert np.isnan(actual_sparse.values).all()
+
+
+@pytest.mark.parametrize("func", ["sum", "prod"])
+def test_min_count_all_dims(func):
+    """Test min_count when reducing over all dimensions"""
+    # Test with sufficient valid values
+    da = DataArray([[1.0, 2, 3], [4, 5, 6]])
+    actual = getattr(da, func)(min_count=1, skipna=True)
+    expected_val = 21.0 if func == "sum" else 720.0
+    assert np.isclose(actual.values, expected_val)
+
+    # Test with insufficient valid values
+    da_with_nan = DataArray([[np.nan, np.nan, 3], [np.nan, 5, np.nan]])
+    actual_insufficient = getattr(da_with_nan, func)(
+        ["dim_0", "dim_1"], min_count=5, skipna=True
+    )
+    assert np.isnan(actual_insufficient.values)
+
+
 @pytest.mark.parametrize("dtype", [float, int, np.float32, np.bool_])
 @pytest.mark.parametrize("dask", [False, True])
 @pytest.mark.parametrize("func", ["sum", "prod"])
