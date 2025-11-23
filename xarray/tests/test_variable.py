@@ -1897,6 +1897,33 @@ class TestIndexVariable(VariableSubclassobjects):
         v = IndexVariable('t', t)
         assert v[0].data == t[0]
 
+    def test_copy_preserves_unicode_dtype(self):
+        # Test that copy(deep=True) preserves unicode dtype
+        # Regression test for GH issue where unicode indices were cast to object
+        data = np.array(['foo', 'bar'], dtype='<U3')
+        v = IndexVariable('x', data)
+
+        # Check that the original has unicode dtype
+        assert v.dtype.kind == 'U'
+
+        # Test shallow copy
+        v_shallow = v.copy(deep=False)
+        assert v_shallow.dtype == v.dtype
+        assert v_shallow.dtype.kind == 'U'
+
+        # Test deep copy - this is where the bug was
+        v_deep = v.copy(deep=True)
+        assert v_deep.dtype == v.dtype, \
+            f"Deep copy changed dtype from {v.dtype} to {v_deep.dtype}"
+        assert v_deep.dtype.kind == 'U'
+
+        # Test with copy module
+        v_copy = copy(v)
+        assert v_copy.dtype == v.dtype
+
+        v_deepcopy = deepcopy(v)
+        assert v_deepcopy.dtype == v.dtype
+
     # These tests make use of multi-dimensional variables, which are not valid
     # IndexVariable objects:
     @pytest.mark.xfail
