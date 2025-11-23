@@ -1937,6 +1937,26 @@ def test_where_attrs() -> None:
     assert actual.attrs == {}
 
 
+def test_where_attrs_coordinates() -> None:
+    # Test that coordinate attributes are preserved with keep_attrs=True
+    # Regression test for GH issue where coordinate attrs were overwritten
+    # by variable attrs
+    x_coord = xr.DataArray(
+        [1, 2, 3],
+        dims="x",
+        coords={"x": ("x", [0, 1, 2], {"standard_name": "x_coord", "long_name": "X"})},
+        attrs={"long_name": "data_var", "units": "m"},
+    )
+
+    actual = xr.where(True, x_coord, x_coord, keep_attrs=True)
+
+    # Check that data variable attributes are preserved
+    assert actual.attrs == {"long_name": "data_var", "units": "m"}
+
+    # Check that coordinate attributes are preserved (not overwritten by data var attrs)
+    assert actual.x.attrs == {"standard_name": "x_coord", "long_name": "X"}
+
+
 @pytest.mark.parametrize(
     "use_dask", [pytest.param(False, id="nodask"), pytest.param(True, id="dask")]
 )

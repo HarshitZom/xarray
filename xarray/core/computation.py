@@ -1860,7 +1860,20 @@ def where(cond, x, y, keep_attrs=None):
     if keep_attrs is True:
         # keep the attributes of x, the second parameter, by default to
         # be consistent with the `where` method of `DataArray` and `Dataset`
-        keep_attrs = lambda attrs, context: getattr(x, "attrs", {})
+        def _keep_attrs(attrs, context):
+            if not attrs:
+                return getattr(x, "attrs", {})
+            # Check if we're merging the main variable's attrs by seeing if x.attrs
+            # is among the attrs being merged
+            x_attrs = getattr(x, "attrs", {})
+            for attr_dict in attrs:
+                # Use dict_equiv for robust comparison that handles nested structures
+                if utils.dict_equiv(attr_dict, x_attrs):
+                    # This is the main variable, use x.attrs
+                    return x_attrs
+            # For coordinates or other variables, use "override" strategy (first attrs)
+            return attrs[0]
+        keep_attrs = _keep_attrs
 
     # alignment for three arguments is complicated, so don't support it yet
     return apply_ufunc(
