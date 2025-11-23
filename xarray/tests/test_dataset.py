@@ -2995,6 +2995,46 @@ class TestDataset:
         assert isinstance(actual.variables["x"], Variable)
         assert actual.xindexes["y"].equals(expected.xindexes["y"])
 
+    def test_swap_dims_does_not_modify_original(self) -> None:
+        """Test that swap_dims does not modify the original dataset.
+
+        Regression test for issue where swap_dims could modify the dims
+        of variables in the original dataset, particularly when a data
+        variable was swapped to become a dimension coordinate.
+        """
+        # Create a dataset where we'll swap a data variable to be a dimension
+        nz = 11
+        ds = Dataset(
+            data_vars={
+                "y": ("z", np.random.rand(nz)),
+                "lev": ("z", np.arange(nz) * 10),
+            },
+        )
+
+        # Apply a series of operations that previously caused the bug
+        ds2 = (
+            ds.swap_dims(z="lev")
+            .rename_dims(lev="z")
+            .reset_index("lev")
+            .reset_coords()
+        )
+
+        # Store the original dims before the problematic operation
+        original_lev_dims = ds2["lev"].dims
+        assert original_lev_dims == ("z",)
+
+        # This operation should NOT modify ds2
+        result = ds2.swap_dims(z="lev")
+
+        # Verify that ds2 was not modified
+        assert ds2["lev"].dims == ("z",), (
+            f"swap_dims modified the original dataset: "
+            f"ds2['lev'].dims changed from {original_lev_dims} to {ds2['lev'].dims}"
+        )
+
+        # Verify that result has the expected dims
+        assert result["lev"].dims == ("lev",)
+
     def test_expand_dims_error(self) -> None:
         original = Dataset(
             {

@@ -3772,8 +3772,11 @@ class Dataset(
         for k, v in self.variables.items():
             dims = tuple(dims_dict.get(dim, dim) for dim in v.dims)
             if k in result_dims:
+                # Create a new IndexVariable with updated dims instead of mutating
+                # to avoid modifying the original variable
                 var = v.to_index_variable()
-                var.dims = dims
+                if dims != var.dims:
+                    var = IndexVariable(dims, var._data, var._attrs, var._encoding, fastpath=True)
                 if k in self._indexes:
                     indexes[k] = self._indexes[k]
                     variables[k] = var
@@ -3783,8 +3786,11 @@ class Dataset(
                     variables.update(index_vars)
                     coord_names.update(index_vars)
             else:
+                # Create a new Variable with updated dims instead of mutating
+                # to avoid modifying the original variable
                 var = v.to_base_variable()
-                var.dims = dims
+                if dims != var.dims:
+                    var = Variable(dims, var._data, var._attrs, var._encoding, fastpath=True)
                 variables[k] = var
 
         return self._replace_with_new_dims(variables, coord_names, indexes=indexes)
