@@ -2037,6 +2037,66 @@ def test_polyval_degree_dim_checks():
         xr.polyval(x, coeffs.assign_coords(degree=coeffs.degree.astype(float)))
 
 
+def test_polyval_timedelta64_coords():
+    """Test polyval with timedelta64 coordinates.
+
+    Regression test for GitHub issue where polyval with timedelta64 coordinates
+    produced incorrect results. When a DataArray with datetime64 data has
+    timedelta64 coordinates (e.g., time offsets from first observation), polyval
+    should evaluate the polynomial at reasonable values (using minimum as offset)
+    rather than using 1970-01-01 as offset which can cause overflow.
+    """
+    # Create datetime64 values
+    values = np.array(
+        [
+            "2021-04-01T05:25:19.000000000",
+            "2021-04-01T05:25:29.000000000",
+            "2021-04-01T05:25:39.000000000",
+            "2021-04-01T05:25:49.000000000",
+            "2021-04-01T05:25:59.000000000",
+            "2021-04-01T05:26:09.000000000",
+        ],
+        dtype="datetime64[ns]",
+    )
+    # Create DataArray with datetime64 data and timedelta64 coords
+    azimuth_time = xr.DataArray(
+        values, name="azimuth_time", coords={"azimuth_time": values - values[0]}
+    )
+
+    # Polynomial coefficients from real use case
+    polyfit_coefficients = xr.DataArray(
+        [
+            [2.33333335e-43, 1.62499999e-43, 2.79166678e-43],
+            [-1.15316667e-30, 1.49518518e-31, 9.08833333e-31],
+            [-2.50272583e-18, -1.23851062e-18, -2.99098229e-18],
+            [5.83965193e-06, -1.53321770e-07, -4.84640242e-06],
+            [4.44739216e06, 1.45053974e06, 5.29960857e06],
+        ],
+        dims=("degree", "axis"),
+        coords={"axis": [0, 1, 2], "degree": [4, 3, 2, 1, 0]},
+    )
+
+    # Expected results (from correct v2022.3.0 behavior)
+    expected = xr.DataArray(
+        [
+            [4447392.16, 4505537.25588366, 4563174.92026797,
+             4620298.31815291, 4676900.67053846, 4732975.25442459],
+            [1450539.74, 1448882.82238152, 1446979.12250014,
+             1444829.59596699, 1442435.23739315, 1439797.08038974],
+            [5299608.57, 5250846.359196, 5201491.44401733,
+             5151549.377964, 5101025.78153601, 5049926.34223336]
+        ],
+        dims=("axis", "azimuth_time"),
+        coords={
+            "axis": [0, 1, 2],
+            "azimuth_time": values - values[0]
+        },
+    )
+
+    actual = xr.polyval(azimuth_time, polyfit_coefficients)
+    xr.testing.assert_allclose(actual, expected)
+
+
 @pytest.mark.parametrize("use_dask", [False, True])
 @pytest.mark.parametrize(
     "a, b, ae, be, dim, axis",

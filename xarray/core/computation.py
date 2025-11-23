@@ -1934,10 +1934,14 @@ def _ensure_numeric(data: T_Xarray) -> T_Xarray:
 
     def to_floatable(x: DataArray) -> DataArray:
         if x.dtype.kind in "mM":
+            # Use offset=None to use the minimum value as offset
+            # This avoids overflow issues and provides numerically stable results
+            # For datetime64, this gives times relative to the first value
+            # For timedelta64, this gives times relative to zero (or minimum)
             return x.copy(
                 data=datetime_to_numeric(
                     x.data,
-                    offset=np.datetime64("1970-01-01"),
+                    offset=None,
                     datetime_unit="ns",
                 ),
             )
