@@ -253,3 +253,26 @@ class TestMergeMethod:
         with pytest.raises(xr.MergeError):
             ds3 = xr.Dataset({"a": ("y", [2, 3]), "y": [1, 2]})
             ds1.merge(ds3, compat="no_conflicts")
+
+    def test_merge_dataarray(self):
+        # GH issue - merging DataArray into Dataset should work
+        ds = xr.Dataset({"a": 0})
+        da = xr.DataArray(1, name="b")
+
+        expected = xr.merge([ds, da])
+        actual = ds.merge(da)
+        assert expected.identical(actual)
+
+        # Test with coordinates
+        ds = xr.Dataset({"a": ("x", [1, 2])}, coords={"x": [0, 1]})
+        da = xr.DataArray([3, 4], dims="x", coords={"x": [0, 1]}, name="b")
+
+        expected = xr.merge([ds, da])
+        actual = ds.merge(da)
+        assert expected.identical(actual)
+
+        # Test with unnamed DataArray - should raise error
+        ds = xr.Dataset({"a": 0})
+        da = xr.DataArray(1)
+        with raises_regex(ValueError, "without providing an explicit name"):
+            ds.merge(da)
