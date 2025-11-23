@@ -1872,6 +1872,39 @@ class TestVariable(VariableSubclassobjects):
         expected = Variable(["x", "y"], [[2, 3], [3, 4], [4, 5]])
         assert_identical(v, expected)
 
+    def test_setitem_object_with_values_property(self):
+        # Regression test for GH issue where objects with a 'values' property
+        # were incorrectly coerced when stored in object dtype arrays
+        # https://github.com/pydata/xarray/issues/1746
+
+        class HasValues:
+            """Test class with a values property"""
+            values = 5
+
+        # Test with Variable.__setitem__ directly
+        v = Variable(["x"], np.empty(1, dtype=object))
+        obj = HasValues()
+        v[0] = obj
+        assert v.values[0] is obj, "Object with values property should be stored as-is"
+        assert isinstance(v.values[0], HasValues)
+
+        # Test with DataArray assignment via loc
+        from xarray import DataArray
+        da = DataArray([None])
+        da.loc[{"dim_0": 0}] = HasValues()
+        assert isinstance(da.values[0], HasValues), "Object should not be coerced"
+
+        # Test that set (no values property) still works
+        da2 = DataArray([None])
+        da2.loc[{"dim_0": 0}] = set()
+        assert isinstance(da2.values[0], set)
+
+        # Test that pandas Series and DataFrame still work correctly
+        # (they should have their values extracted)
+        v2 = Variable(["x"], pd.Series([1, 2, 3]))
+        assert isinstance(v2.data, np.ndarray), "pandas Series should be converted to ndarray"
+        assert_array_equal(v2.values, np.array([1, 2, 3]))
+
     def test_coarsen(self):
         v = self.cls(["x"], [0, 1, 2, 3, 4])
         actual = v.coarsen({"x": 2}, boundary="pad", func="mean")
