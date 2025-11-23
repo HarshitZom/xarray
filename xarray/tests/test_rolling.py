@@ -49,6 +49,43 @@ class TestDataArrayRolling:
                     expected.values[expected.values.nonzero()],
                 )
 
+    @pytest.mark.parametrize("da", (1, 2), indirect=True)
+    def test_rolling_iter_center(self, da) -> None:
+        # Test that center=True works correctly with manual iteration (GH6738)
+        rolling_obj = da.rolling(time=7, center=True)
+        rolling_obj_mean = rolling_obj.mean()
+
+        assert len(rolling_obj.window_labels) == len(da["time"])
+        assert_identical(rolling_obj.window_labels, da["time"])
+
+        for i, (label, window_da) in enumerate(rolling_obj):
+            assert label == da["time"].isel(time=i)
+
+            actual = rolling_obj_mean.isel(time=i)
+            expected = window_da.mean("time")
+
+            # Check that the values match
+            assert_array_equal(actual.isnull(), expected.isnull())
+            if (~actual.isnull()).sum() > 0:
+                np.allclose(
+                    actual.values[actual.values.nonzero()],
+                    expected.values[expected.values.nonzero()],
+                )
+
+    def test_rolling_iter_center_simple(self) -> None:
+        # Regression test for GH6738: center kwarg ignored when manually iterating
+        my_data = DataArray(np.arange(1, 10), dims="x")
+
+        # Option 1: use rolling().mean() directly
+        result1 = my_data.rolling(x=3, center=True).mean().values
+
+        # Option 2: manually iterate over rolling object
+        my_data_rolling = my_data.rolling(x=3, center=True)
+        result2 = np.array([window.mean().values.item() for label, window in my_data_rolling])
+
+        # They should be equal
+        assert_array_equal(result1, result2)
+
     @pytest.mark.parametrize("da", (1,), indirect=True)
     def test_rolling_repr(self, da) -> None:
         rolling_obj = da.rolling(time=7)

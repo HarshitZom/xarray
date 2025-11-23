@@ -270,16 +270,38 @@ class DataArrayRolling(Rolling["DataArray"]):
     def __iter__(self) -> Iterator[tuple[RollingKey, DataArray]]:
         if self.ndim > 1:
             raise ValueError("__iter__ is only supported for 1d-rolling")
-        stops = np.arange(1, len(self.window_labels) + 1)
-        starts = stops - int(self.window[0])
-        starts[: int(self.window[0])] = 0
-        for (label, start, stop) in zip(self.window_labels, starts, stops):
-            window = self.obj.isel({self.dim[0]: slice(start, stop)})
 
-            counts = window.count(dim=self.dim[0])
-            window = window.where(counts >= self.min_periods)
+        # For centered windows, we need to pad the array
+        if self.center[0]:
+            offset = int(self.window[0]) // 2
+            # Pad the beginning and end to handle centering
+            pad_width = {self.dim[0]: (offset, int(self.window[0]) - offset - 1)}
+            obj = self.obj.pad(pad_width, mode="constant")
 
-            yield (label, window)
+            # For centered windows on padded array, each position i maps to slice [i, i+window_size]
+            for i, label in enumerate(self.window_labels):
+                start = i
+                stop = i + int(self.window[0])
+                window = obj.isel({self.dim[0]: slice(start, stop)})
+
+                counts = window.count(dim=self.dim[0])
+                window = window.where(counts >= self.min_periods)
+
+                yield (label, window)
+        else:
+            stops = np.arange(1, len(self.window_labels) + 1)
+            starts = stops - int(self.window[0])
+            starts[: int(self.window[0])] = 0
+
+            for i, label in enumerate(self.window_labels):
+                start = starts[i]
+                stop = stops[i]
+                window = self.obj.isel({self.dim[0]: slice(start, stop)})
+
+                counts = window.count(dim=self.dim[0])
+                window = window.where(counts >= self.min_periods)
+
+                yield (label, window)
 
     def construct(
         self,
