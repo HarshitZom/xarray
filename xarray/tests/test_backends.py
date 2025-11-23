@@ -1978,6 +1978,27 @@ class ZarrBase(CFEncodedBase):
                 with xr.decode_cf(store):
                     pass
 
+    def test_chunks_property_does_not_load_data(self):
+        # Regression test for GH issue - accessing chunks property should not load data
+        original = create_test_data()
+        with self.create_zarr_target() as store_target:
+            original.to_zarr(store_target)
+            # Open without chunking, so data is lazy but not dask-backed
+            with xr.open_dataset(store_target, engine="zarr", chunks=None) as ds:
+                # Access chunks property - this should not trigger data loading
+                # If it does load data, variables will be in memory
+                chunks = ds.chunks
+
+                # Verify that accessing chunks didn't load the data
+                for var_name, var in ds.variables.items():
+                    # Only coordinate/dimension variables should be in memory
+                    if var_name not in ds.dims:
+                        # For non-dimension variables, data should still be lazy
+                        assert not var._in_memory, f"Variable {var_name} was loaded into memory"
+
+                # chunks should be empty dict for non-dask arrays
+                assert chunks == {}
+
     @pytest.mark.parametrize("group", [None, "group1"])
     def test_write_persistence_modes(self, group):
         original = create_test_data()
