@@ -1829,7 +1829,22 @@ def where(cond, x, y, keep_attrs=None):
     if keep_attrs is True:
         # keep the attributes of x, the second parameter, by default to
         # be consistent with the `where` method of `DataArray` and `Dataset`
-        keep_attrs = lambda attrs, context: attrs[1]
+        # Handle the case where x or y might be scalars without attrs
+        x_has_attrs = hasattr(x, "attrs")
+        if x_has_attrs:
+            # x has attrs - find its position in the attrs list
+            # attrs list contains [cond.attrs, x.attrs, ...] or [cond.attrs, ...]
+            # depending on which args have attrs
+            # Count how many args before x have attrs
+            num_with_attrs_before_x = sum(
+                1 for arg in [cond] if hasattr(arg, "attrs")
+            )
+            keep_attrs = lambda attrs, context: (
+                attrs[num_with_attrs_before_x] if len(attrs) > num_with_attrs_before_x else {}
+            )
+        else:
+            # x doesn't have attrs (it's a scalar), so return empty dict
+            keep_attrs = lambda attrs, context: {}
 
     # alignment for three arguments is complicated, so don't support it yet
     return apply_ufunc(

@@ -1929,6 +1929,32 @@ def test_where_attrs() -> None:
     assert_identical(expected, actual)
 
 
+def test_where_attrs_with_scalar() -> None:
+    """Test that xr.where works with scalar arguments when keep_attrs=True.
+
+    Regression test for GH issue where xr.where would fail with IndexError
+    when both x and y were scalars and keep_attrs=True.
+    """
+    cond = xr.DataArray([True, False, True], dims="x", attrs={"attr": "cond"})
+
+    # Test with both x and y as scalars
+    actual = xr.where(cond, 1, 0, keep_attrs=True)
+    expected = xr.DataArray([1, 0, 1], dims="x", attrs={})
+    assert_identical(expected, actual)
+
+    # Test with x as DataArray and y as scalar
+    x = xr.DataArray([10, 10, 10], dims="x", attrs={"attr": "x"})
+    actual = xr.where(cond, x, 0, keep_attrs=True)
+    expected = xr.DataArray([10, 0, 10], dims="x", attrs={"attr": "x"})
+    assert_identical(expected, actual)
+
+    # Test with x as scalar and y as DataArray
+    y = xr.DataArray([100, 100, 100], dims="x", attrs={"attr": "y"})
+    actual = xr.where(cond, 1, y, keep_attrs=True)
+    expected = xr.DataArray([1, 100, 1], dims="x", attrs={})
+    assert_identical(expected, actual)
+
+
 @pytest.mark.parametrize("use_dask", [True, False])
 @pytest.mark.parametrize("use_datetime", [True, False])
 def test_polyval(use_dask, use_datetime) -> None:
