@@ -63,6 +63,9 @@ Bug fixes
   By `Stephan Hoyer <https://github.com/shoyer>`_.
 - Raise a TypeError when trying to plot empty data (:issue:`7156`, :pull:`7228`).
   By `Michael Niklas <https://github.com/headtr1ck>`_.
+- Fixed :py:meth:`Dataset.coarsen.construct` and :py:meth:`DataArray.coarsen.construct`
+  to preserve non-dimensional coordinates. Previously, non-dimensional coordinates were
+  incorrectly demoted to data variables.
 
 Documentation
 ~~~~~~~~~~~~~

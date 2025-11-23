@@ -277,6 +277,8 @@ def test_coarsen_construct(dask: bool) -> None:
     )
     expected["vary"] = ds.vary
     expected.coords["time"] = (("year", "month"), ds.time.data.reshape((-1, 12)))
+    # y should remain a coordinate even though it wasn't coarsened
+    expected = expected.set_coords("y")
 
     with raise_if_dask_computes():
         actual = ds.coarsen(time=12, x=5).construct(
@@ -318,3 +320,26 @@ def test_coarsen_construct(dask: bool) -> None:
 
     with pytest.raises(ValueError):
         ds.coarsen(time=12).construct(time=("bar",))
+
+
+def test_coarsen_construct_keeps_non_dimensional_coords() -> None:
+    """Test that non-dimensional coordinates remain as coordinates after construct."""
+    # Create a dataset with a non-dimensional coordinate
+    da = xr.DataArray(np.arange(24), dims=["time"])
+    da = da.assign_coords(day=365 * da)
+    ds = da.to_dataset(name="T")
+
+    # Verify 'day' is a coordinate before coarsening
+    assert "day" in ds.coords
+    assert "day" not in ds.data_vars
+
+    # Perform coarsen.construct
+    result = ds.coarsen(time=12).construct(time=("year", "month"))
+
+    # 'day' should still be a coordinate, not a data variable
+    assert "day" in result.coords, "Non-dimensional coordinate 'day' should remain a coordinate"
+    assert "day" not in result.data_vars, "Non-dimensional coordinate 'day' should not become a data variable"
+
+    # Check that the data is correctly reshaped
+    expected_day_shape = (2, 12)  # 24 elements reshaped to (2, 12)
+    assert result.coords["day"].shape == expected_day_shape
