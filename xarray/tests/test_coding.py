@@ -117,3 +117,92 @@ def test_scaling_offset_as_list(scale_factor, add_offset):
     encoded = coder.encode(original)
     roundtripped = coder.decode(encoded)
     assert_allclose(original, roundtripped)
+
+
+def test_unsigned_integer_coder_unsigned_false():
+    # Test decoding unsigned bytes with _Unsigned=false to signed bytes
+    # This handles the OPeNDAP/THREDDS convention for signed bytes
+    # See: https://github.com/Unidata/netcdf-c/pull/1317
+    unsigned_data = np.array([128, 255, 0, 1, 2, 127], dtype="u1")
+    attrs = {"_Unsigned": "false"}
+    original = xr.Variable(("x",), unsigned_data, attrs)
+
+    coder = variables.UnsignedIntegerCoder()
+    decoded = coder.decode(original)
+
+    # 128 -> -128, 255 -> -1, others unchanged
+    expected_data = np.array([-128, -1, 0, 1, 2, 127], dtype="i1")
+    expected = xr.Variable(("x",), expected_data)
+
+    assert_identical(expected, decoded)
+    assert decoded.dtype == np.dtype("i1")
+    assert "_Unsigned" not in decoded.attrs
+
+
+def test_unsigned_integer_coder_unsigned_false_with_fill_value():
+    # Test that _FillValue is properly converted when decoding
+    unsigned_data = np.array([128, 255, 0, 1], dtype="u1")
+    attrs = {"_Unsigned": "false", "_FillValue": np.uint8(255)}
+    original = xr.Variable(("x",), unsigned_data, attrs)
+
+    coder = variables.UnsignedIntegerCoder()
+    decoded = coder.decode(original)
+
+    # _FillValue should be converted from 255 (uint8) to -1 (int8)
+    assert decoded.attrs["_FillValue"] == np.int8(-1)
+    assert decoded.dtype == np.dtype("i1")
+
+
+def test_unsigned_integer_coder_unsigned_true():
+    # Test the existing functionality for _Unsigned=true
+    signed_data = np.array([-128, -1, 0, 1, 2, 127], dtype="i1")
+    attrs = {"_Unsigned": "true"}
+    original = xr.Variable(("x",), signed_data, attrs)
+
+    coder = variables.UnsignedIntegerCoder()
+    decoded = coder.decode(original)
+
+    # -128 -> 128, -1 -> 255, others unchanged
+    expected_data = np.array([128, 255, 0, 1, 2, 127], dtype="u1")
+    expected = xr.Variable(("x",), expected_data)
+
+    assert_identical(expected, decoded)
+    assert decoded.dtype == np.dtype("u1")
+    assert "_Unsigned" not in decoded.attrs
+
+
+def test_unsigned_integer_coder_non_integer_warns():
+    # Test that non-integer types with _Unsigned attribute generate a warning
+    float_data = np.array([1.0, 2.0, 3.0], dtype="f4")
+    attrs = {"_Unsigned": "true"}
+    original = xr.Variable(("x",), float_data, attrs)
+
+    coder = variables.UnsignedIntegerCoder()
+    with pytest.warns(variables.SerializationWarning, match="not of integer type"):
+        decoded = coder.decode(original, name="test_var")
+
+    # Data should remain unchanged
+    assert_identical(original, decoded)
+    assert "_Unsigned" not in decoded.attrs
+
+
+@requires_dask
+def test_unsigned_integer_coder_unsigned_false_dask():
+    # Test that dask arrays work correctly with _Unsigned=false
+    unsigned_data = da.from_array(
+        np.array([128, 255, 0, 1, 2, 127], dtype="u1"), chunks=3
+    )
+    attrs = {"_Unsigned": "false"}
+    original = xr.Variable(("x",), unsigned_data, attrs)
+
+    coder = variables.UnsignedIntegerCoder()
+    decoded = coder.decode(original)
+
+    assert isinstance(decoded.data, da.Array)
+
+    # Compute and check the result
+    expected_data = np.array([-128, -1, 0, 1, 2, 127], dtype="i1")
+    expected = xr.Variable(("x",), expected_data)
+
+    assert_identical(expected, decoded)
+    assert decoded.dtype == np.dtype("i1")
