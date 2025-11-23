@@ -142,7 +142,11 @@ class Weighted:
         # we need to mask data values that are nan; else the weights are wrong
         mask = da.notnull()
 
-        sum_of_weights = self._reduce(mask, self.weights, dim=dim, skipna=False)
+        # ensure the weights are numeric (not boolean) to avoid boolean results
+        # from dot product of two boolean arrays
+        weights = self.weights if self.weights.dtype.kind != 'b' else self.weights.astype(int)
+
+        sum_of_weights = self._reduce(mask, weights, dim=dim, skipna=False)
 
         # 0-weights are not valid
         valid_weights = sum_of_weights != 0.0
@@ -157,7 +161,10 @@ class Weighted:
     ) -> "DataArray":
         """Reduce a DataArray by a by a weighted ``sum`` along some dimension(s)."""
 
-        return self._reduce(da, self.weights, dim=dim, skipna=skipna)
+        # ensure the weights are numeric (not boolean) to avoid boolean results
+        weights = self.weights if self.weights.dtype.kind != 'b' else self.weights.astype(int)
+
+        return self._reduce(da, weights, dim=dim, skipna=skipna)
 
     def _weighted_mean(
         self,

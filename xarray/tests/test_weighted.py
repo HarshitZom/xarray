@@ -309,3 +309,60 @@ def test_weighted_operations_keep_attr_da_in_ds(operation):
     result = getattr(data.weighted(weights), operation)(keep_attrs=True)
 
     assert data.a.attrs == result.a.attrs
+
+
+def test_weighted_mean_bool_weights():
+    # Test for boolean weights bug
+    # Boolean weights should be treated as 0/1 values
+
+    da = DataArray([1.0, 1.0, 1.0])
+    weights = DataArray(np.array([True, True, False]))
+
+    result = da.weighted(weights).mean()
+    expected = DataArray(1.0)
+
+    assert_equal(expected, result)
+
+
+def test_weighted_sum_bool_weights():
+    # Test for boolean weights in sum operation
+
+    da = DataArray([1.0, 2.0, 3.0])
+    weights = DataArray(np.array([True, True, False]))
+
+    result = da.weighted(weights).sum()
+    expected = DataArray(3.0)  # 1*1 + 2*1 + 3*0 = 3
+
+    assert_equal(expected, result)
+
+
+def test_weighted_sum_of_weights_bool():
+    # Test sum_of_weights with boolean weights
+
+    da = DataArray([1.0, 2.0, 3.0])
+    weights = DataArray(np.array([True, True, False]))
+
+    result = da.weighted(weights).sum_of_weights()
+    expected = DataArray(2)
+
+    assert_equal(expected, result)
+
+
+@pytest.mark.parametrize("as_dataset", (True, False))
+def test_weighted_bool_weights_with_nan(as_dataset):
+    # Test boolean weights with NaN values in data
+
+    da = DataArray([1.0, np.nan, 3.0])
+    weights = DataArray(np.array([True, True, False]))
+
+    if as_dataset:
+        da = da.to_dataset(name="data")
+
+    result = da.weighted(weights).mean(skipna=True)
+
+    if as_dataset:
+        expected = DataArray(1.0).to_dataset(name="data")
+    else:
+        expected = DataArray(1.0)
+
+    assert_equal(expected, result)
