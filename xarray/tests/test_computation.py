@@ -1922,6 +1922,48 @@ def test_where() -> None:
     assert_identical(expected, actual)
 
 
+def test_where_attrs() -> None:
+    # Test attribute preservation with keep_attrs=True
+    cond = xr.DataArray([True, False], dims="x")
+    x = xr.DataArray([1, 2], dims="x", attrs={"attr_1": "test1", "attr_2": "test2"})
+    y = xr.DataArray([3, 4], dims="x", attrs={"attr_3": "test3"})
+
+    # Test keep_attrs=True preserves attributes from x
+    actual = xr.where(cond, x, y, keep_attrs=True)
+    assert actual.attrs == {"attr_1": "test1", "attr_2": "test2"}
+
+    # Test keep_attrs=False drops attributes
+    actual = xr.where(cond, x, y, keep_attrs=False)
+    assert actual.attrs == {}
+
+    # Test default behavior (keep_attrs=None) uses global option
+    with xr.set_options(keep_attrs=True):
+        actual = xr.where(cond, x, y)
+        assert actual.attrs == {"attr_1": "test1", "attr_2": "test2"}
+
+    with xr.set_options(keep_attrs=False):
+        actual = xr.where(cond, x, y)
+        assert actual.attrs == {}
+
+
+def test_where_attrs_datasets() -> None:
+    # Test attribute preservation for datasets
+    cond = xr.DataArray([True, False], dims="x")
+    x = xr.Dataset(
+        {"var": xr.DataArray([1, 2], dims="x")},
+        attrs={"dataset_attr": "test"}
+    )
+    y = xr.Dataset({"var": xr.DataArray([3, 4], dims="x")})
+
+    # Test keep_attrs=True
+    actual = xr.where(cond, x, y, keep_attrs=True)
+    assert actual.attrs == {"dataset_attr": "test"}
+
+    # Test keep_attrs=False
+    actual = xr.where(cond, x, y, keep_attrs=False)
+    assert actual.attrs == {}
+
+
 @pytest.mark.parametrize("use_dask", [True, False])
 @pytest.mark.parametrize("use_datetime", [True, False])
 def test_polyval(use_dask, use_datetime) -> None:
