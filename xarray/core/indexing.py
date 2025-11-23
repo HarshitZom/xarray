@@ -1532,7 +1532,10 @@ class PandasMultiIndexingAdapter(PandasIndexingAdapter):
 
     def __array__(self, dtype: DTypeLike = None) -> np.ndarray:
         if self.level is not None:
-            return self.array.get_level_values(self.level).values
+            if dtype is None:
+                dtype = self.dtype
+            level_values = self.array.get_level_values(self.level)
+            return np.asarray(level_values.values, dtype=dtype)
         else:
             return super().__array__(dtype)
 

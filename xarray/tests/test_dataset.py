@@ -3526,6 +3526,30 @@ class TestDataset:
         assert_identical(expected, actual)
         assert list(actual.xindexes) == ["z", "xx", "y"]
 
+    def test_stack_dtype_preservation(self) -> None:
+        # Test that stack preserves the original dtype of coordinates
+        # Regression test for GH issue where int32 was cast to int64
+        ds = Dataset(coords={"a": np.array([0], dtype="i4")})
+        stacked = ds.stack(b=("a",))
+
+        # Check that dtype is preserved
+        assert ds["a"].values.dtype == stacked["a"].values.dtype
+        assert stacked["a"].values.dtype == np.dtype("i4")
+
+        # Test with multiple dtypes
+        ds_multi = Dataset(
+            coords={
+                "x": np.array([0, 1], dtype="i4"),
+                "y": np.array([2, 3], dtype="i2"),
+            }
+        )
+        stacked_multi = ds_multi.stack(z=("x", "y"))
+
+        assert ds_multi["x"].values.dtype == stacked_multi["x"].values.dtype
+        assert ds_multi["y"].values.dtype == stacked_multi["y"].values.dtype
+        assert stacked_multi["x"].values.dtype == np.dtype("i4")
+        assert stacked_multi["y"].values.dtype == np.dtype("i2")
+
     def test_unstack(self) -> None:
         index = pd.MultiIndex.from_product([[0, 1], ["a", "b"]], names=["x", "y"])
         ds = Dataset(data_vars={"b": ("z", [0, 1, 2, 3])}, coords={"z": index})

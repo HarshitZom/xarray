@@ -2401,6 +2401,20 @@ class TestDataArray:
         expected = DataArray(da.to_pandas().stack(), dims="z")
         assert_identical(expected, actual)
 
+    def test_stack_dtype_preservation(self) -> None:
+        # Test that stack preserves the original dtype of coordinates
+        # Regression test for GH issue where int32 was cast to int64
+        da = DataArray(
+            [1, 2],
+            dims=["a"],
+            coords={"a": np.array([0, 1], dtype="i4")},
+        )
+        stacked = da.stack(b=("a",))
+
+        # Check that dtype is preserved
+        assert da["a"].values.dtype == stacked["a"].values.dtype
+        assert stacked["a"].values.dtype == np.dtype("i4")
+
     def test_to_unstacked_dataset_raises_value_error(self) -> None:
         data = DataArray([0, 1], dims="x", coords={"x": [0, 1]})
         with pytest.raises(ValueError, match="'x' is not a stacked coordinate"):
