@@ -365,7 +365,13 @@ class DataVariables(Mapping[Any, "DataArray"]):
         )
 
     def __len__(self) -> int:
-        return len(self._dataset._variables) - len(self._dataset._coord_names)
+        # Only count coord_names that actually exist in _variables
+        # (since the index refactor, _coord_names can have more entries than _variables)
+        coord_names_in_vars = sum(
+            1 for name in self._dataset._coord_names
+            if name in self._dataset._variables
+        )
+        return len(self._dataset._variables) - coord_names_in_vars
 
     def __contains__(self, key: Hashable) -> bool:
         return key in self._dataset._variables and key not in self._dataset._coord_names

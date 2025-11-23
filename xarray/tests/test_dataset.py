@@ -3260,6 +3260,25 @@ class TestDataset:
         assert_identical(obj, ds, check_default_indexes=False)
         assert len(obj.xindexes) == 0
 
+    def test_reset_index_drop_multiindex(self) -> None:
+        # Regression test for issue where reset_index with drop=True
+        # leaves coord_names with entries not in _variables, breaking DataVariables
+        ds = Dataset(coords={"a": ("x", [1, 2, 3]), "b": ("x", ["a", "b", "c"])})
+        ds2 = ds.set_index(z=["a", "b"]).reset_index("z", drop=True)
+
+        # Should not raise ValueError about __len__() returning < 0
+        assert len(ds2.data_vars) == 0
+        assert list(ds2.data_vars) == []
+
+        # Should be able to print without errors
+        repr(ds2)
+
+        # coords should still be accessible
+        assert "a" in ds2.coords
+        assert "b" in ds2.coords
+        # Note: "z" remains as a dimension even though the variable was dropped
+        assert "z" in ds2.dims
+
     def test_reorder_levels(self) -> None:
         ds = create_test_multiindex()
         mindex = ds["x"].to_index()
