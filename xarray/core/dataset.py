@@ -500,7 +500,7 @@ class _LocIndexer:
     def __getitem__(self, key: Mapping[Hashable, Any]) -> "Dataset":
         if not utils.is_dict_like(key):
             raise TypeError("can only lookup dictionaries from Dataset.loc")
-        return self.dataset.sel(key)
+        return self.dataset.sel(indexers=key)
 
 
 class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):

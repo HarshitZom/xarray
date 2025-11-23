@@ -1170,6 +1170,38 @@ class TestDataArray:
         assert data.loc[True] == 0
         assert data.loc[False] == 1
 
+    def test_loc_dim_name_collision_with_sel_params(self):
+        # regression test for https://github.com/pydata/xarray/issues/3000
+        # Test that dimension names matching sel() parameters work with .loc
+        da = DataArray(
+            np.zeros((2, 2)),
+            dims=["dim1", "method"],
+            coords={"dim1": ["x", "y"], "method": ["a", "b"]},
+        )
+        # These should not raise an error
+        actual = da.loc[{"dim1": "x", "method": "a"}]
+        expected = da.sel(indexers={"dim1": "x", "method": "a"})
+        assert_identical(actual, expected)
+
+        # Test other reserved parameter names
+        da_tolerance = DataArray(
+            np.zeros((2, 2)),
+            dims=["dim1", "tolerance"],
+            coords={"dim1": ["x", "y"], "tolerance": ["a", "b"]},
+        )
+        actual = da_tolerance.loc[{"dim1": "x", "tolerance": "a"}]
+        expected = da_tolerance.sel(indexers={"dim1": "x", "tolerance": "a"})
+        assert_identical(actual, expected)
+
+        da_drop = DataArray(
+            np.zeros((2, 2)),
+            dims=["dim1", "drop"],
+            coords={"dim1": ["x", "y"], "drop": ["a", "b"]},
+        )
+        actual = da_drop.loc[{"dim1": "x", "drop": "a"}]
+        expected = da_drop.sel(indexers={"dim1": "x", "drop": "a"})
+        assert_identical(actual, expected)
+
     def test_selection_multiindex(self):
         mindex = pd.MultiIndex.from_product(
             [["a", "b"], [1, 2], [-1, -2]], names=("one", "two", "three")

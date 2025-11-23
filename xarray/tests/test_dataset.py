@@ -1716,6 +1716,18 @@ class TestDataset:
         with pytest.raises(TypeError):
             data.loc[dict(dim3="a")] = 0
 
+    def test_loc_dim_name_collision_with_sel_params(self):
+        # regression test for https://github.com/pydata/xarray/issues/3000
+        # Test that dimension names matching sel() parameters work with .loc
+        ds = Dataset(
+            {"var": (["dim1", "method"], np.zeros((2, 2)))},
+            coords={"dim1": ["x", "y"], "method": ["a", "b"]},
+        )
+        # This should not raise an error
+        actual = ds.loc[{"dim1": "x", "method": "a"}]
+        expected = ds.isel(dim1=0, method=0)
+        assert_identical(actual, expected)
+
     def test_selection_multiindex(self):
         mindex = pd.MultiIndex.from_product(
             [["a", "b"], [1, 2], [-1, -2]], names=("one", "two", "three")
