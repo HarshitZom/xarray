@@ -193,6 +193,27 @@ class TestMergeFunction:
         actual = xr.merge(datasets)
         assert expected.identical(actual)
 
+    def test_merge_attrs_override_copy(self):
+        """Test that merge with combine_attrs='override' copies attrs instead of referencing them.
+
+        Regression test for issue where modifying attrs in the merged dataset
+        would also modify attrs in the source dataset.
+        """
+        ds1 = xr.Dataset(attrs={"a": "b"})
+        ds2 = xr.Dataset(attrs={"a": "c"})
+        merged = xr.merge([ds1, ds2], combine_attrs="override")
+
+        # Verify initial state
+        assert merged.attrs["a"] == "b"
+        assert ds1.attrs["a"] == "b"
+
+        # Modify merged attrs
+        merged.attrs["a"] = "d"
+
+        # Verify source attrs are not modified
+        assert ds1.attrs["a"] == "b", "Source dataset attrs should not be modified"
+        assert merged.attrs["a"] == "d"
+
 
 class TestMergeMethod:
     def test_merge(self):
